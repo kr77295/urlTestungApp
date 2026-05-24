@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>URL Bug Tester</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f4f6fb;
+      color: #1a1a2e;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a1a2e;
+      color: white;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { font-size: 20px; font-weight: 600; }
+    header span { font-size: 13px; color: #aaa; margin-left: auto; }
+
+    .main { max-width: 860px; margin: 40px auto; padding: 0 20px; }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 28px;
+      margin-bottom: 24px;
+      border: 1px solid #e4e8f0;
+    }
+
+    .card h2 { font-size: 16px; font-weight: 600; margin-bottom: 16px; color: #1a1a2e; }
+
+    .url-row {
+      display: flex;
+      gap: 10px;
+    }
+    .url-row input {
+      flex: 1;
+      height: 46px;
+      padding: 0 16px;
+      font-size: 15px;
+      border: 1.5px solid #dde2ee;
+      border-radius: 8px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .url-row input:focus { border-color: #4361ee; }
+
+    .run-btn {
+      height: 46px;
+      padding: 0 28px;
+      background: #4361ee;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .run-btn:hover { background: #3451d1; }
+    .run-btn:active { transform: scale(0.97); }
+    .run-btn:disabled { background: #aab2d0; cursor: not-allowed; }
+
+    .checks {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border: 1.5px solid #dde2ee;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+      user-select: none;
+    }
+    .check-item.on { border-color: #4361ee; background: #eef1fd; }
+    .check-item .icon { font-size: 20px; }
+    .check-item .label { font-size: 13px; font-weight: 500; }
+    .check-item .dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      border: 2px solid #ccc;
+      margin-left: auto;
+    }
+    .check-item.on .dot { background: #4361ee; border-color: #4361ee; }
+
+    .progress-wrap {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      background: #f0f3ff;
+      border-radius: 8px;
+      margin-top: 16px;
+    }
+    .spinner {
+      width: 20px; height: 20px;
+      border: 3px solid #c7cfee;
+      border-top-color: #4361ee;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .progress-wrap p { font-size: 13px; color: #4361ee; font-weight: 500; }
+    .progress-bar-outer {
+      flex: 1; height: 6px;
+      background: #c7cfee;
+      border-radius: 3px; overflow: hidden;
+    }
+    .progress-bar-inner {
+      height: 100%; background: #4361ee;
+      border-radius: 3px;
+      transition: width 0.4s;
+      width: 0%;
+    }
+
+    .results { display: none; }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .metric {
+      background: #f8f9fc;
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+      border: 1px solid #e4e8f0;
+    }
+    .metric .num { font-size: 28px; font-weight: 700; }
+    .metric .lbl { font-size: 12px; color: #888; margin-top: 4px; }
+    .num.score { color: #4361ee; }
+    .num.red   { color: #d62839; }
+    .num.amber { color: #e07b00; }
+    .num.green { color: #2d936c; }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      border-bottom: 2px solid #e4e8f0;
+      margin-bottom: 20px;
+    }
+    .tab-btn {
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 500;
+      border: none;
+      background: none;
+      cursor: pointer;
+      color: #888;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      border-radius: 6px 6px 0 0;
+    }
+    .tab-btn.active { color: #4361ee; border-bottom-color: #4361ee; }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .bug-card {
+      border: 1px solid #e4e8f0;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .bug-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .badge-critical { background: #fde8ea; color: #b5182b; }
+    .badge-warning  { background: #fff0d6; color: #9a5700; }
+    .badge-info     { background: #dceeff; color: #1558a0; }
+    .badge-pass     { background: #d9f5ea; color: #1a7a4a; }
+    .bug-title { font-size: 14px; font-weight: 600; color: #1a1a2e; }
+    .bug-cat {
+      margin-left: auto;
+      font-size: 11px;
+      color: #999;
+      background: #f4f6fb;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .bug-desc { font-size: 13px; color: #555; line-height: 1.6; }
+
+    .code-wrap { position: relative; }
+    pre {
+      background: #1a1a2e;
+      color: #c8d3f5;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      line-height: 1.7;
+      padding: 20px;
+      border-radius: 10px;
+      overflow-x: auto;
+      max-height: 480px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 12px; right: 12px;
+      background: #2e3250;
+      color: #c8d3f5;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: #3d4470; }
+    .dl-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 12px;
+      padding: 10px 20px;
+      background: #4361ee;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .dl-btn:hover { background: #3451d1; }
+
+    .empty {
+      text-align: center;
+      padding: 40px;
+      color: #aaa;
+      font-size: 15px;
+    }
+
+    footer {
+      text-align: center;
+      padding: 24px;
+      font-size: 12px;
+      color: #bbb;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <span>🐛</span>
+  <h1>URL Bug Tester</h1>
+  <span>Powered by Selenium + Python</span>
+</header>
+
+<div class="main">
+
+  <!-- Input Card -->
+  <div class="card">
+    <h2>Enter a URL to test</h2>
+    <div class="url-row">
+      <input type="text" id="urlInput" placeholder="https://example.com" />
+      <button class="run-btn" id="runBtn" onclick="startTest()">▶ Run Tests</button>
+    </div>
+
+    <div class="checks">
+      <div class="check-item on" data-key="visual" onclick="toggle(this)">
+        <span class="icon">🖥️</span>
+        <span class="label">UI & Visual Bugs</span>
+        <div class="dot"></div>
+      </div>
+      <div class="check-item on" data-key="links" onclick="toggle(this)">
+        <span class="icon">🔗</span>
+        <span class="label">Broken Links & 404s</span>
+        <div class="dot"></div>
+      </div>
+      <div class="check-item on" data-key="forms" onclick="toggle(this)">
+        <span class="icon">📝</span>
+        <span class="label">Form Validation</span>
+        <div class="dot"></div>
+      </div>
+      <div class="check-item on" data-key="perf" onclick="toggle(this)">
+        <span class="icon">⚡</span>
+        <span class="label">Page Load & Performance</span>
+        <div class="dot"></div>
+      </div>
+    </div>
+
+    <div class="progress-wrap" id="progressWrap">
+      <div class="spinner"></div>
+      <p id="progressMsg">Running tests...</p>
+      <div class="progress-bar-outer">
+        <div class="progress-bar-inner" id="progressBar"></div>
+      </div>
+      <span id="progressPct" style="font-size:13px;color:#4361ee;min-width:36px">0%</span>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div class="results" id="results">
+
+    <div class="summary-grid">
+      <div class="metric">
+        <div class="num score" id="sScore">-</div>
+        <div class="lbl">Health Score</div>
+      </div>
+      <div class="metric">
+        <div class="num red" id="sCritical">-</div>
+        <div class="lbl">Critical</div>
+      </div>
+      <div class="metric">
+        <div class="num amber" id="sWarnings">-</div>
+        <div class="lbl">Warnings</div>
+      </div>
+      <div class="metric">
+        <div class="num green" id="sPassed">-</div>
+        <div class="lbl">Passed</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('bugs', this)">🐛 Bugs Found</button>
+        <button class="tab-btn" onclick="switchTab('selenium', this)">🤖 Selenium Script</button>
+      </div>
+
+      <div class="tab-panel active" id="tab-bugs"></div>
+      <div class="tab-panel" id="tab-selenium"></div>
+    </div>
+
+  </div>
+
+</div>
+
+<footer>Built with Flask + Selenium &nbsp;|&nbsp; Running locally on your machine</footer>
+
+<script>
+  const checks = { visual: true, links: true, forms: true, perf: true };
+
+  function toggle(el) {
+    const k = el.dataset.key;
+    checks[k] = !checks[k];
+    el.classList.toggle('on', checks[k]);
+  }
+
+  function switchTab(name, el) {
+    document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('tab-' + name).classList.add('active');
+  }
+
+  function setProgress(pct, msg) {
+    document.getElementById('progressBar').style.width = pct + '%';
+    document.getElementById('progressPct').textContent = pct + '%';
+    document.getElementById('progressMsg').textContent = msg;
+  }
+
+  async function startTest() {
+    const url = document.getElementById('urlInput').value.trim();
+    if (!url) { alert('Please enter a URL!'); return; }
+
+    const active = Object.entries(checks).filter(([, v]) => v).map(([k]) => k);
+    if (active.length === 0) { alert('Please select at least one test!'); return; }
+
+    document.getElementById('runBtn').disabled = true;
+    document.getElementById('results').style.display = 'none';
+    document.getElementById('progressWrap').style.display = 'flex';
+    setProgress(10, 'Starting browser...');
+
+    const interval = setInterval(() => {
+      const bar = document.getElementById('progressBar');
+      const cur = parseInt(bar.style.width || '10');
+      if (cur < 85) {
+        bar.style.width = (cur + 5) + '%';
+        document.getElementById('progressPct').textContent = (cur + 5) + '%';
+      }
+    }, 800);
+
+    try {
+      const res = await fetch('/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, checks: active })
+      });
+      const data = await res.json();
+      clearInterval(interval);
+      setProgress(100, 'Done!');
+      setTimeout(() => {
+        document.getElementById('progressWrap').style.display = 'none';
+        renderResults(data);
+        document.getElementById('runBtn').disabled = false;
+      }, 400);
+    } catch (err) {
+      clearInterval(interval);
+      document.getElementById('progressWrap').style.display = 'none';
+      document.getElementById('runBtn').disabled = false;
+      alert('Error: Could not connect to the server. Make sure app.py is running!');
+    }
+  }
+
+  function renderResults(data) {
+    const s = data.summary;
+    document.getElementById('sScore').textContent = s.score;
+    document.getElementById('sCritical').textContent = s.critical;
+    document.getElementById('sWarnings').textContent = s.warnings;
+    document.getElementById('sPassed').textContent = s.passed;
+
+    const bugHtml = data.bugs.map(b => `
+      <div class="bug-card">
+        <div class="bug-top">
+          <span class="badge badge-${b.severity}">${b.severity}</span>
+          <span class="bug-title">${b.title}</span>
+          <span class="bug-cat">${b.category}</span>
+        </div>
+        <div class="bug-desc">${b.description}</div>
+      </div>
+    `).join('');
+    document.getElementById('tab-bugs').innerHTML = bugHtml || '<div class="empty">No bugs found!</div>';
+
+    const script = generateSeleniumScript(data.url, Object.entries(checks).filter(([,v])=>v).map(([k])=>k));
+    document.getElementById('tab-selenium').innerHTML = `
+      <div class="code-wrap">
+        <pre id="seleniumCode">${escHtml(script)}</pre>
+        <button class="copy-btn" onclick="copyCode()">📋 Copy</button>
+      </div>
+      <button class="dl-btn" onclick="downloadScript()">⬇️ Download .py file</button>
+    `;
+
+    document.getElementById('results').style.display = 'block';
+    switchTab('bugs', document.querySelector('.tab-btn'));
+  }
+
+  function generateSeleniumScript(url, active) {
+    return `# =============================================
+# URL Bug Tester - Selenium Script
+# Generated for: ${url}
+# =============================================
+
+from selenium import webdriver
+from selenium.webdriver.chrome.service import Service
+from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+from webdriver_manager.chrome import ChromeDriverManager
+import requests
+import time
+
+URL = "${url}"
+
+def setup_driver():
+    options = Options()
+    options.add_argument("--headless")
+    options.add_argument("--window-size=1920,1080")
+    service = Service(ChromeDriverManager().install())
+    return webdriver.Chrome(service=service, options=options)
+
+${active.includes('visual') ? `
+def test_visual(driver):
+    print("\\n[VISUAL TESTS]")
+    # Check page title
+    assert driver.title != "", "FAIL: Page has no title!"
+    print(f"PASS: Title = {driver.title}")
+    # Check images for alt text
+    imgs = driver.find_elements(By.TAG_NAME, "img")
+    bad = [i for i in imgs if not i.get_attribute("alt")]
+    print(f"{'WARN' if bad else 'PASS'}: {len(bad)} image(s) missing alt text")
+    # Check viewport
+    assert "viewport" in driver.page_source, "WARN: No viewport meta tag!"
+    print("PASS: Viewport tag present")
+` : ''}
+${active.includes('links') ? `
+def test_links(driver):
+    print("\\n[LINK TESTS]")
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(driver.page_source, "html.parser")
+    links = [a["href"] for a in soup.find_all("a", href=True) if a["href"].startswith("http")]
+    broken = []
+    for link in links[:15]:
+        try:
+            r = requests.head(link, timeout=5, allow_redirects=True)
+            if r.status_code == 404:
+                broken.append(link)
+        except:
+            broken.append(link)
+    print(f"{'FAIL' if broken else 'PASS'}: {len(broken)} broken link(s)")
+    for b in broken:
+        print(f"  BROKEN: {b}")
+` : ''}
+${active.includes('forms') ? `
+def test_forms(driver):
+    print("\\n[FORM TESTS]")
+    forms = driver.find_elements(By.TAG_NAME, "form")
+    print(f"INFO: {len(forms)} form(s) found")
+    inputs = driver.find_elements(By.CSS_SELECTOR, "input:not([type='hidden'])")
+    for inp in inputs:
+        placeholder = inp.get_attribute("placeholder")
+        aria = inp.get_attribute("aria-label")
+        inp_id = inp.get_attribute("id")
+        if not placeholder and not aria and not inp_id:
+            print(f"WARN: Input missing label/placeholder")
+        else:
+            print(f"PASS: Input has label/placeholder")
+` : ''}
+${active.includes('perf') ? `
+def test_performance(driver):
+    print("\\n[PERFORMANCE TESTS]")
+    t = driver.execute_script("""
+        var t = window.performance.timing;
+        return { load: t.loadEventEnd - t.navigationStart,
+                 ttfb: t.responseStart - t.navigationStart }
+    """)
+    load = t.get("load", 0)
+    ttfb = t.get("ttfb", 0)
+    status = "FAIL" if load > 5000 else "WARN" if load > 3000 else "PASS"
+    print(f"{status}: Page load = {load}ms")
+    print(f"{'WARN' if ttfb > 600 else 'PASS'}: TTFB = {ttfb}ms")
+    scripts = driver.find_elements(By.TAG_NAME, "script")
+    print(f"{'WARN' if len(scripts)>20 else 'PASS'}: Script count = {len(scripts)}")
+` : ''}
+
+def main():
+    print(f"Testing: {URL}")
+    driver = setup_driver()
+    try:
+        driver.get(URL)
+        time.sleep(3)
+        ${active.includes('visual') ? 'test_visual(driver)' : ''}
+        ${active.includes('links') ? 'test_links(driver)' : ''}
+        ${active.includes('forms') ? 'test_forms(driver)' : ''}
+        ${active.includes('perf') ? 'test_performance(driver)' : ''}
+        print("\\n✅ All tests complete!")
+    finally:
+        driver.quit()
+
+if __name__ == "__main__":
+    main()
+`;
+  }
+
+  function copyCode() {
+    navigator.clipboard.writeText(document.getElementById('seleniumCode').innerText);
+    event.target.textContent = '✅ Copied!';
+    setTimeout(() => event.target.textContent = '📋 Copy', 2000);
+  }
+
+  function downloadScript() {
+    const code = document.getElementById('seleniumCode').innerText;
+    const blob = new Blob([code], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'selenium_test.py';
+    a.click();
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  document.getElementById('urlInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') startTest();
+  });
+</script>
+
+</body>
+</html>
